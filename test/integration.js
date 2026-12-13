@@ -10,6 +10,7 @@ tests.integration(path.join(__dirname, '..'), {
         suite('Measurement transfer and EOS readings', getHarness => {
             let harness;
             let server;
+            let sourceTimestamp;
             const measurements = [];
             before(async () => {
                 harness = getHarness();
@@ -58,7 +59,8 @@ tests.integration(path.join(__dirname, '..'), {
                     eosUrl: `http://127.0.0.1:${server.address().port}`, controlEnabled: false,
                     measurements: [{key: 'bat1-soc-factor', stateId: 'test.0.soc', factor: 0.01}],
                 }});
-                await harness.states.setState('test.0.soc', {val: 50, ack: true});
+                sourceTimestamp = Date.now() - 6 * 3600000;
+                await harness.states.setState('test.0.soc', {val: 50, ack: true, ts: sourceTimestamp});
             });
             after(async () => {
                 await harness.stopAdapter();
@@ -79,7 +81,8 @@ tests.integration(path.join(__dirname, '..'), {
                 assert.ok(updated?.val, 'EOS readings refresh did not complete');
                 assert.equal(measurements[0].key, 'bat1-soc-factor');
                 assert.equal(measurements[0].value, 0.5);
-                assert.ok(Number.isFinite(Date.parse(measurements[0].timestamp)));
+                assert.equal((await getState('test.0.soc')).ts, sourceTimestamp);
+                assert.ok(Date.parse(measurements[0].timestamp) > sourceTimestamp + 5 * 3600000);
                 assert.equal((await getState('eos.0.devices.bat1.measurements.bat1-soc-factor.value')).val, 0.5);
                 assert.equal((await getState('eos.0.measurements.bat1-temperature-degc.available')).val, false);
                 assert.equal((await getState('eos.0.predictions.pvforecast_ac_power.value')).val, 500);

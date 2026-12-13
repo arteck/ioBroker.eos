@@ -6,6 +6,8 @@
   "Request timeout (seconds)": "Request timeout (seconds)",
   "Maximum plan age (seconds)": "Maximum plan age (seconds)",
   "Maximum measurement age (seconds)": "Maximum measurement age (seconds)",
+  "Maximum EOS measurement age (seconds)": "Maximum EOS measurement age (seconds)",
+  "Assigned states are sent with the current time, even if unchanged. Monitor the measurement sources independently and verify units and factors. Unassigned keys are ignored.": "Assigned states are sent with the current time, even if unchanged. Monitor the measurement sources independently and verify units and factors. Unassigned keys are ignored.",
   "EOS readings": "EOS readings (display only)",
   "Device control": "Device control",
   "Send measurements to EOS": "Send measurements to EOS",

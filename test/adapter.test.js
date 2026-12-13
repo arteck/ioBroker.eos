@@ -612,7 +612,7 @@ test('existing mappings send measurements to EOS and unassigned keys are ignored
     settings.measurements.push({stateId: '', key: 'unused', factor: 1});
     const h = harness({config: settings});
     await h.controller.cycle();
-    assert.deepEqual(h.measurements, [['bat1-soc-factor', 0.5, now - 1000]]);
+    assert.deepEqual(h.measurements, [['bat1-soc-factor', 0.5, now]]);
     assert.equal(h.values['plan.valid'], true);
     settings.measurements.push({stateId: '', key: 'unused', factor: 1});
     assert.throws(() => validateConfig(settings), /Duplicate measurement key/);
@@ -865,7 +865,7 @@ test('sends measurements and writes configured control values', async () => {
     const h = harness();
     await h.controller.createStates();
     await h.controller.cycle();
-    assert.deepEqual(h.measurements, [['bat1-soc-factor', 0.5, now - 1000]]);
+    assert.deepEqual(h.measurements, [['bat1-soc-factor', 0.5, now]]);
     assert.deepEqual(h.writes, [{id: 'hardware.0.factor', value: 0.5, ack: false}]);
     assert.equal(h.values['plan.valid'], true);
     assert.equal(h.values['devices.bat1.confirmed'], false);
@@ -887,7 +887,7 @@ test('disabled device control still sends measurements but never writes hardware
     const h = harness({config: settings});
     await h.controller.cycle();
     assert.equal(h.writes.length, 0);
-    assert.deepEqual(h.measurements, [['bat1-soc-factor', 0.5, now - 1000]]);
+    assert.deepEqual(h.measurements, [['bat1-soc-factor', 0.5, now]]);
     assert.equal(h.values['plan.valid'], true);
 });
 
@@ -956,9 +956,9 @@ test('control does not require confirmation and unavailable EOS stops writes', a
     assert.equal(offline.writes.length, 0);
 });
 
-test('invalid, stale or failed configured measurement prevents device control', async () => {
+test('invalid or failed configured measurement prevents device control', async () => {
     for (const state of /** @type {Array<{val: number | string, ts: number, q: number} | null>} */ (
-        [null, {val: 50, ts: now - 601000, q: 0}, {val: 50, ts: now + 1, q: 0},
+        [null, {val: 50, ts: now + 1, q: 0},
             {val: 50, ts: now, q: 1}, {val: '50', ts: now, q: 0}])) {
         const h = harness();
         h.foreign['sensor.0.soc'] = /** @type {typeof h.foreign['sensor.0.soc']} */ (
@@ -966,13 +966,36 @@ test('invalid, stale or failed configured measurement prevents device control', 
         await h.controller.cycle();
         assert.deepEqual(h.measurements, []);
         assert.deepEqual(h.writes, []);
-        assert.match(h.values['info.lastError'], /missing, invalid or stale/);
+        assert.match(h.values['info.lastError'], /missing, invalid/);
     }
     const h = harness();
     h.client.measurement = async () => { throw new Error('EOS measurement rejected'); };
     await h.controller.cycle();
     assert.deepEqual(h.writes, []);
     assert.match(h.values['info.lastError'], /measurement rejected/);
+});
+
+test('unchanged values are sent with the current time without checking source adapter status', async () => {
+    const h = harness();
+    h.foreign['sensor.0.soc'] = {val: 0, ts: now - 6 * 3600000, q: 0, ack: true};
+    Object.assign(h.foreign, {
+        'system.adapter.sensor.0.alive': {val: false, q: 0},
+        'sensor.0.info.connection': {val: false, q: 0},
+    });
+    await h.controller.cycle();
+    await h.controller.cycle();
+    assert.deepEqual(h.measurements, [['bat1-soc-factor', 0, now], ['bat1-soc-factor', 0, now]]);
+    assert.equal(h.warnings.filter(warning => warning.includes('sensor.0.soc')).length, 0);
+    assert.equal(h.writes.length, 1);
+});
+
+test('sends an unchanged alias measurement with the current time', async () => {
+    const settings = config();
+    settings.measurements[0].stateId = 'alias.0.soc';
+    const h = harness({config: settings});
+    Object.assign(h.foreign, {'alias.0.soc': {val: 50, ts: now - 3600000, q: 0}});
+    await h.controller.publishMeasurements();
+    assert.deepEqual(h.measurements, [['bat1-soc-factor', 0.5, now]]);
 });
 
 test('unknown mode, unmapped factor and threshold do not write hardware', async () => {

@@ -39,7 +39,7 @@
         },
         "maxMeasurementAge": {
           "type": "number",
-          "label": "Maximum measurement age (seconds)",
+          "label": "Maximum EOS measurement age (seconds)",
           "min": 1,
           "sm": 4
         }
@@ -51,7 +51,7 @@
       "items": {
         "measurementHelp": {
           "type": "staticText",
-          "text": "Assign ioBroker states only for measurements EOS needs and does not receive elsewhere. Assigned values are sent to EOS automatically. Unassigned keys are ignored. Verify units and factors.",
+          "text": "Assigned states are sent with the current time, even if unchanged. Monitor the measurement sources independently and verify units and factors. Unassigned keys are ignored.",
           "sm": 12
         },
         "measurementEditor": {
