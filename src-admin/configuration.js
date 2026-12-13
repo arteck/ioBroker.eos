@@ -6,6 +6,13 @@ const SECTION_LABELS = new Set(['general', 'cache', 'database', 'ems', 'logging'
     'measurement', 'optimization', 'prediction', 'presence', 'elecfee', 'elecprice', 'feedintariff',
     'load', 'pvforecast', 'weather', 'server', 'utils', 'adapter', 'eosdash']);
 
+/**
+ *
+ * @param React - React library used to construct the editor.
+ * @param ConfigGeneric - ioBroker Admin configuration component base class.
+ * @param material - Material UI components used by the editor.
+ * @param I18n - ioBroker translation service.
+ */
 function createConfigurationEditor(React, ConfigGeneric, material, I18n) {
     const h = React.createElement;
     const {Button, TextField, Tabs, Tab} = material;

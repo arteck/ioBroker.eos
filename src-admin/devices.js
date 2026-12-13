@@ -3,6 +3,14 @@
 const {validateConfig} = require('../lib/controller');
 const {configuredGroups} = require('../lib/eosDevices');
 
+/**
+ *
+ * @param React - React library used to construct the editor.
+ * @param ConfigGeneric - ioBroker Admin configuration component base class.
+ * @param material - Material UI components used by the editor.
+ * @param DialogSelectID - ioBroker object selector component.
+ * @param I18n - ioBroker translation service.
+ */
 function createDeviceEditor(React, ConfigGeneric, material, DialogSelectID, I18n) {
     const h = React.createElement;
     const {Button, TextField, Tabs, Tab} = material;
@@ -163,7 +171,7 @@ function createDeviceEditor(React, ConfigGeneric, material, DialogSelectID, I18n
                 h(Button, {disabled: loading || !this.props.alive, onClick: () => void this.reload()},
                     I18n.t('Load EOS devices')),
                 this.state.error ? h('p', {role: 'alert'}, this.state.error) : null,
-                this.state.loadedUrl ? h('p', {role: 'status'}, I18n.t('EOS devices loaded from') + ' ' + this.state.loadedUrl) : null,
+                this.state.loadedUrl ? h('p', {role: 'status'}, `${I18n.t('EOS devices loaded from')  } ${  this.state.loadedUrl}`) : null,
                 h('p', null, I18n.t('Configure exact device modes and states; EOS device detection does not enable control.')),
                 this.state.draftMappings ? h('div', null,
                     h('p', {role: 'status'}, I18n.t('Device mapping changes are a draft until applied and saved in ioBroker.')),

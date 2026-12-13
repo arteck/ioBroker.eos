@@ -2,12 +2,24 @@
 
 const {mergeMeasurementKeys} = require('../lib/measurements');
 
+/**
+ *
+ * @param value - Value to process.
+ */
 function measurementFieldWidth(value) {
     const characters = Array.from(value || '').reduce((width, character) =>
         width + (character.codePointAt(0) > 0x7f ? 2 : 1), 0);
     return `calc(${Math.max(12, Math.ceil(characters * 1.05) + 1)}ch + 32px)`;
 }
 
+/**
+ *
+ * @param React - React library used to construct the editor.
+ * @param ConfigGeneric - ioBroker Admin configuration component base class.
+ * @param material - Material UI components used by the editor.
+ * @param DialogSelectID - ioBroker object selector component.
+ * @param I18n - ioBroker translation service.
+ */
 function createMeasurementEditor(React, ConfigGeneric, material, DialogSelectID, I18n) {
     const h = React.createElement;
     const {Button, TextField, Table, TableBody, TableCell, TableHead, TableRow} = material;
