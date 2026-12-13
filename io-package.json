@@ -22,8 +22,8 @@
       "type": "free"
     },
     "platform": "Javascript/Node.js",
-    "icon": "eos.svg",
-    "extIcon": "https://raw.githubusercontent.com/arteck/ioBroker.eos/main/admin/eos.svg",
+    "icon": "eos.png",
+    "extIcon": "https://raw.githubusercontent.com/arteck/ioBroker.eos/main/admin/eos.png",
     "enabled": false,
     "mode": "daemon",
     "type": "energy",
