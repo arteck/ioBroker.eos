@@ -1,0 +1,31 @@
+{
+  "name": "iobroker.eos",
+  "version": "0.0.1",
+  "description": "Akkudoktor EOS integration for ioBroker",
+  "author": "ioBroker.eos contributors",
+  "license": "MIT",
+  "main": "main.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@iobroker/adapter-core": "^3.4.3",
+    "ajv": "^8.20.0"
+  },
+  "devDependencies": {
+    "@iobroker/testing": "^6.2.2",
+    "mocha": "^11.0.0",
+    "webpack": "^5.99.0",
+    "webpack-cli": "^6.0.1"
+  },
+  "scripts": {
+    "build:admin": "webpack --config webpack.config.js",
+    "test": "node --test test/*.test.js",
+    "test:package": "mocha test/package.js --exit"
+  },
+  "keywords": [
+    "ioBroker",
+    "eos",
+    "energy management"
+  ]
+}

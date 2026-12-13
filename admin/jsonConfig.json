@@ -1,0 +1,103 @@
+{
+  "i18n": true,
+  "type": "tabs",
+  "tabsStyle": {
+    "width": "calc(100% - 100px)"
+  },
+  "items": {
+    "_connection": {
+      "type": "panel",
+      "label": "Connection",
+      "items": {
+        "header": {
+          "type": "header",
+          "text": "EOS connection",
+          "size": 2
+        },
+        "eosUrl": {
+          "type": "text",
+          "label": "EOS API URL",
+          "sm": 8
+        },
+        "pollInterval": {
+          "type": "number",
+          "label": "Polling interval (seconds)",
+          "min": 5,
+          "sm": 4
+        },
+        "requestTimeout": {
+          "type": "number",
+          "label": "Request timeout (seconds)",
+          "min": 1,
+          "sm": 4
+        },
+        "maxPlanAge": {
+          "type": "number",
+          "label": "Maximum plan age (seconds)",
+          "min": 1,
+          "sm": 4
+        },
+        "maxMeasurementAge": {
+          "type": "number",
+          "label": "Maximum measurement age (seconds)",
+          "min": 1,
+          "sm": 4
+        }
+      }
+    },
+    "_sendMeasurements": {
+      "type": "panel",
+      "label": "Send measurements to EOS",
+      "items": {
+        "measurementHelp": {
+          "type": "staticText",
+          "text": "Assign ioBroker states only for measurements EOS needs and does not receive elsewhere. Assigned values are sent to EOS automatically. Unassigned keys are ignored. Verify units and factors.",
+          "sm": 12
+        },
+        "measurementEditor": {
+          "type": "custom",
+          "name": "EosAdmin/Components/MeasurementEditor",
+          "url": "custom/customComponents.mjs",
+          "guiApi": 2,
+          "sm": 12
+        }
+      }
+    },
+    "_devices": {
+      "type": "panel",
+      "label": "Device control",
+      "items": {
+        "controlEnabled": {
+          "type": "checkbox",
+          "label": "Allow writing device states",
+          "sm": 12
+        },
+        "deviceHelp": {
+          "type": "staticText",
+          "text": "Only map devices you want to control. The adapter checks configured ioBroker measurement sources, but cannot verify that all measurements needed by EOS are supplied. Verify EOS inputs, the plan and all control mappings before enabling control.",
+          "sm": 12
+        },
+        "deviceEditor": {
+          "type": "custom",
+          "name": "EosAdmin/Components/DeviceEditor",
+          "url": "custom/customComponents.mjs",
+          "guiApi": 2,
+          "sm": 12
+        }
+      }
+    },
+    "_eosConfiguration": {
+      "type": "panel",
+      "label": "EOS configuration",
+      "items": {
+        "configurationEditor": {
+          "type": "custom",
+          "name": "EosAdmin/Components/ConfigurationEditor",
+          "url": "custom/customComponents.mjs",
+          "guiApi": 2,
+          "sm": 12
+        }
+      }
+    }
+  }
+}

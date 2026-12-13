@@ -1,0 +1,72 @@
+{
+  "common": {
+    "name": "eos",
+    "version": "0.0.1",
+    "titleLang": {
+      "en": "Akkudoktor EOS",
+      "de": "Akkudoktor EOS"
+    },
+    "desc": {
+      "en": "Connect Akkudoktor EOS to ioBroker",
+      "de": "Akkudoktor EOS mit ioBroker verbinden"
+    },
+    "authors": ["ioBroker.eos contributors"],
+    "news": {
+      "0.0.1": {
+        "en": "Initial development version",
+        "de": "Erste Entwicklungsversion"
+      }
+    },
+    "licenseInformation": {
+      "license": "MIT",
+      "type": "free"
+    },
+    "platform": "Javascript/Node.js",
+    "icon": "eos.svg",
+    "enabled": false,
+    "mode": "daemon",
+    "type": "energy",
+    "compact": true,
+    "messagebox": true,
+    "tier": 3,
+    "connectionType": "local",
+    "dataSource": "poll",
+    "adminUI": {
+      "config": "json"
+    },
+    "dependencies": [
+      {
+        "js-controller": ">=7.2.5"
+      }
+    ],
+    "globalDependencies": [
+      {
+        "admin": ">=8.0.0"
+      }
+    ]
+  },
+  "native": {
+    "eosUrl": "http://127.0.0.1:8503",
+    "pollInterval": 30,
+    "requestTimeout": 10,
+    "maxPlanAge": 900,
+    "maxMeasurementAge": 600,
+    "controlEnabled": false,
+    "measurements": [],
+    "devices": []
+  },
+  "objects": [
+    {
+      "_id": "info.connection",
+      "type": "state",
+      "common": {
+        "name": "EOS connection",
+        "type": "boolean",
+        "role": "indicator.connected",
+        "read": true,
+        "write": false
+      },
+      "native": {}
+    }
+  ]
+}
