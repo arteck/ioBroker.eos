@@ -2,6 +2,15 @@
 
 const {mergeMeasurementKeys} = require('../lib/measurements');
 
+/* eslint-disable jsdoc/check-tag-names */
+/**
+ * @typedef {object} MeasurementEditorState
+ * @property {boolean} loadingKeys - Whether EOS measurement keys are loading.
+ * @property {string} error - The current error message.
+ * @property {number | null} selectedIndex - The selected measurement mapping.
+ */
+/* eslint-enable jsdoc/check-tag-names */
+
 /**
  *
  * @param value - Value to process.
@@ -27,7 +36,10 @@ function createMeasurementEditor(React, ConfigGeneric, material, DialogSelectID,
     return class MeasurementEditor extends ConfigGeneric {
         constructor(props) {
             super(props);
-            this.state = {...this.state, loadingKeys: false, error: '', selectedIndex: null};
+            // eslint-disable-next-line jsdoc/check-tag-names
+            this.state = /** @type {MeasurementEditorState} */ ({
+                ...(this.state || {}), loadingKeys: false, error: '', selectedIndex: null,
+            });
             this.loadingKeys = false;
             this.mounted = false;
             this.pendingUpdate = Promise.resolve();

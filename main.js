@@ -128,7 +128,7 @@ class Eos extends core.Adapter {
     }
 
     async poll() {
-        if (this.unloading) {
+        if (this.unloading || !this.controller) {
             return;
         }
         await this.controller.cycle();

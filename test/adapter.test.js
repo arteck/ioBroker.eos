@@ -18,6 +18,13 @@ const {EosReadings, parseSeries} = require('../lib/eosReadings');
 const adminConfig = require('../admin/jsonConfig.json');
 
 const now = Date.parse('2026-01-01T12:00:00Z');
+/**
+ * @param {string} resource
+ * @param {string} time
+ * @param {string} [mode]
+ * @returns {{type: string, resource_id: string, execution_time: string, operation_mode_id: string,
+ * operation_mode_factor: number, peak_shaving_threshold_w: number | null}}
+ */
 const instruction = (resource, time, mode = 'SELF_CONSUMPTION') => ({
     type: 'FRBCInstruction',
     resource_id: resource,
@@ -332,11 +339,11 @@ test('EOS update persists a verified value and reports a missing plan baseline',
             /secret fields individually/);
     });
 test('admin separates automatically read EOS values from device control', () => {
-    assert.equal(adminConfig.items._measurements, undefined);
+    assert.equal(adminConfig.items['_measurements'], undefined);
     assert.equal(adminConfig.items._sendMeasurements.label, 'Send measurements to EOS');
     assert.equal(adminConfig.items._sendMeasurements.items.measurementEditor.name, 'EosAdmin/Components/MeasurementEditor');
     assert.equal(adminConfig.items._devices.label, 'Device control');
-    assert.equal(adminConfig.items._devices.items.eosMeasurementsConfirmed, undefined);
+    assert.equal(adminConfig.items._devices.items['eosMeasurementsConfirmed'], undefined);
 });
 
 test('EOS configuration sections are expanded initially without expanding nested objects', () => {
@@ -371,10 +378,13 @@ test('configuration editor checks a draft without saving and clears stale result
         },
     }}});
     editor.mounted = true;
-    editor.state.openApi = configSchema();
-    editor.state.openApi.components.schemas.General.properties.limit = {type: 'integer', maximum: 10};
+    const openApi = configSchema();
+    openApi.components.schemas.General.properties.limit = {type: 'integer', maximum: 10};
+    editor.state.openApi = openApi;
     editor.beginEdit(['general', 'limit'], 5, {type: 'integer'});
-    editor.state.editing.text = '11';
+    const firstEdit = /** @type {{text: string}} */ (
+        /** @type {unknown} */ (editor.state.editing));
+    firstEdit.text = '11';
     await editor.validate();
     assert.deepEqual(calls, [['validateEosConfiguration', {path: ['general', 'limit'], expected: 5, value: 11}]]);
     assert.match(editor.state.error, /Maximum.*10/);
@@ -384,7 +394,9 @@ test('configuration editor checks a draft without saving and clears stale result
     input.props.onChange({target: {value: '8'}});
     assert.equal(editor.state.error, '');
     assert.equal(editor.state.notice, '');
-    editor.state.editing.text = '{';
+    const secondEdit = /** @type {{text: string}} */ (
+        /** @type {unknown} */ (editor.state.editing));
+    secondEdit.text = '{';
     await editor.validate();
     assert.match(editor.state.error, /valid JSON/);
     assert.equal(calls.length, 1);
@@ -409,7 +421,7 @@ test('EOS configuration editor reports partial success without retaining a secre
     editor.state.editing = {path: ['general', 'password'], expected: '***', text: 'new-secret',
         secret: true, schema: {type: 'string'}};
     const previousWindow = global.window;
-    global.window = {confirm: () => true};
+    Object.defineProperty(global, 'window', {value: {confirm: () => true}, configurable: true, writable: true});
     try {
         await editor.save();
     } finally {
@@ -485,8 +497,10 @@ test('measurement fields expand for long values and keep the factor compact', ()
 });
 
 test('measurement editor locks all edits until the import is applied', async () => {
-    let finishRequest;
-    let finishUpdate;
+    /** @type {(value: {keys: string[]}) => void} */
+    let finishRequest = () => { throw new Error('Measurement request has not started'); };
+    /** @type {() => void} */
+    let finishUpdate = () => { throw new Error('Measurement update has not started'); };
     const data = {measurements: [{key: 'soc', stateId: 'unsaved.state', factor: 0.01}]};
     class Generic {
         constructor(props) { this.props = props; this.state = {}; }
@@ -562,7 +576,8 @@ test('measurement editor reports import errors without changing mappings', async
 });
 
 test('measurement import waits for an in-progress edit before reading the table', async () => {
-    let finishUpdate;
+    /** @type {() => void} */
+    let finishUpdate = () => { throw new Error('Measurement update has not started'); };
     let requests = 0;
     const data = {measurements: [{key: 'soc', stateId: 'original', factor: 1}]};
     class Generic {
@@ -639,7 +654,8 @@ function harness(options = {}) {
         async plan() { return options.plan || plan(); },
         async configuration() { return options.eosConfig || {devices: {}}; },
         async optimizationDetails() { return {energy_management_plan_id: (options.plan || plan()).id,
-            generated_at: '2026-01-01T11:59:00Z', warnings: []}; },
+            generated_at: '2026-01-01T11:59:00Z',
+            warnings: /** @type {Array<{code: string, message: string, devices: string[]}>} */ ([])}; },
         async measurement(...args) { measurements.push(args); },
     };
     const controller = new Controller(adapter, client, options.config || config(), () => now);
@@ -732,6 +748,7 @@ test('logs EOS optimization warnings only for the matching plan', async () => {
     const h = harness();
     h.client.optimizationDetails = async () => ({
         energy_management_plan_id: 'plan',
+        generated_at: '2026-01-01T11:59:00Z',
         warnings: [{code: 'battery_soc_missing', message: 'No usable state of charge', devices: ['bat1']}],
     });
     await h.controller.publishWarnings(plan());
@@ -778,7 +795,8 @@ test('unavailable or mismatched warnings do not break plan control and retain pr
     const h = harness({config: {...config(), controlEnabled: false, devices: []}});
     await h.controller.createStates();
     h.values['plan.warnings'] = JSON.stringify({planId: 'old', warnings: []});
-    h.client.optimizationDetails = async () => ({energy_management_plan_id: 'different', warnings: []});
+    h.client.optimizationDetails = async () => ({energy_management_plan_id: 'different',
+        generated_at: '2026-01-01T11:59:00Z', warnings: []});
     await h.controller.cycle();
     assert.match(h.values['plan.warningsError'], /do not match/);
     assert.equal(JSON.parse(h.values['plan.warnings']).planId, 'old');
@@ -786,7 +804,9 @@ test('unavailable or mismatched warnings do not break plan control and retain pr
 });
 
 test('plan HTTP 404 gives a useful diagnostic without treating other endpoints as missing plans', async () => {
-    const client = new EosClient('http://localhost:8503', 10, async () => ({ok: false, status: 404}));
+    const client = new EosClient('http://localhost:8503', 10, async () => ({
+        ok: false, status: 404, json: async () => ({}),
+    }));
     await assert.rejects(client.plan(), /kein Plan.*API-Endpunkt/);
     await assert.rejects(client.configuration(), /EOS GET \/v1\/config returned HTTP 404/);
 });
@@ -894,7 +914,8 @@ test('blocking control during a state read prevents the pending hardware write',
     const h = harness();
     const current = plan();
     const commands = await h.controller.prepareCommands(new Map([['bat1', current.instructions[1]]]));
-    let releaseRead;
+    /** @type {() => void} */
+    let releaseRead = () => { throw new Error('Pending state read has not started'); };
     let startedRead;
     const started = new Promise(resolve => { startedRead = resolve; });
     const originalRead = h.adapter.getForeignStateAsync;
@@ -936,10 +957,12 @@ test('control does not require confirmation and unavailable EOS stops writes', a
 });
 
 test('invalid, stale or failed configured measurement prevents device control', async () => {
-    for (const state of [null, {val: 50, ts: now - 601000, q: 0}, {val: 50, ts: now + 1, q: 0},
-        {val: 50, ts: now, q: 1}, {val: '50', ts: now, q: 0}]) {
+    for (const state of /** @type {Array<{val: number | string, ts: number, q: number} | null>} */ (
+        [null, {val: 50, ts: now - 601000, q: 0}, {val: 50, ts: now + 1, q: 0},
+            {val: 50, ts: now, q: 1}, {val: '50', ts: now, q: 0}])) {
         const h = harness();
-        h.foreign['sensor.0.soc'] = state;
+        h.foreign['sensor.0.soc'] = /** @type {typeof h.foreign['sensor.0.soc']} */ (
+            /** @type {unknown} */ (state));
         await h.controller.cycle();
         assert.deepEqual(h.measurements, []);
         assert.deepEqual(h.writes, []);
@@ -1009,7 +1032,7 @@ test('HTTP client uses read-only EOS series endpoint and rejects failures', asyn
     const requests = [];
     const client = new EosClient('http://localhost:8503', 10, async (url, options) => {
         requests.push({url, options});
-        return {ok: true, json: async () => ({})};
+        return {ok: true, status: 200, json: async () => ({})};
     });
     await client.series('measurement', 'battery soc', now - 1000, now);
     const request = new URL(requests[0].url);
@@ -1019,7 +1042,9 @@ test('HTTP client uses read-only EOS series endpoint and rejects failures', asyn
     assert.equal(request.searchParams.get('start_datetime'), '2026-01-01T11:59:59.000Z');
     assert.equal(request.searchParams.get('end_datetime'), '2026-01-01T12:00:00.000Z');
     assert.equal(requests[0].options.method, undefined);
-    const broken = new EosClient('http://localhost:8503', 10, async () => ({ok: false, status: 503}));
+    const broken = new EosClient('http://localhost:8503', 10, async () => ({
+        ok: false, status: 503, json: async () => ({}),
+    }));
     await assert.rejects(broken.plan(), /HTTP 503/);
     assert.throws(() => new EosClient('http://user:pass@localhost', 10), /without credentials/);
 });
@@ -1028,7 +1053,7 @@ test('HTTP client sends measurement key, converted value and source timestamp', 
     const requests = [];
     const client = new EosClient('http://localhost:8503', 10, async (url, options) => {
         requests.push({url, options});
-        return {ok: true, json: async () => ({})};
+        return {ok: true, status: 200, json: async () => ({})};
     });
     await client.measurement('battery soc', 0.5, now);
     const request = new URL(requests[0].url);
@@ -1043,7 +1068,7 @@ test('HTTP client sends measurement key, converted value and source timestamp', 
         const requests = [];
         const client = new EosClient('http://localhost:8503', 10, async (url, options) => {
             requests.push({url, options});
-            return {ok: true, json: async () => ({})};
+            return {ok: true, status: 200, json: async () => ({})};
         });
         await client.configuration();
         await client.openApi();
@@ -1058,11 +1083,12 @@ test('HTTP client sends measurement key, converted value and source timestamp', 
     });
 
 test('HTTP client validates the EOS measurement key endpoint', async () => {
+    /** @type {unknown} */
     let response = ['date_time', 'grid'];
     const requests = [];
     const client = new EosClient('http://localhost:8503', 10, async (url, options) => {
         requests.push({url, options});
-        return {ok: true, json: async () => response};
+        return {ok: true, status: 200, json: async () => response};
     });
     assert.deepEqual(await client.measurementKeys(), ['date_time', 'grid']);
     assert.equal(new URL(requests[0].url).pathname, '/v1/measurement/keys');

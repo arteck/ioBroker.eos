@@ -23,6 +23,7 @@
     },
     "platform": "Javascript/Node.js",
     "icon": "eos.svg",
+    "extIcon": "https://raw.githubusercontent.com/arteck/ioBroker.eos/main/admin/eos.svg",
     "enabled": false,
     "mode": "daemon",
     "type": "energy",

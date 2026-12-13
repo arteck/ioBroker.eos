@@ -2,6 +2,29 @@
 
 const {schemaAtPath, isSecret, configurationHints} = require('../lib/eosSettings');
 
+/* eslint-disable jsdoc/check-tag-names */
+/**
+ * @typedef {object} ConfigurationEdit
+ * @property {string[]} path - Configuration path segments.
+ * @property {unknown} expected - Value previously read from EOS.
+ * @property {Record<string, unknown>} schema - Schema for the edited value.
+ * @property {boolean} secret - Whether the value must remain masked.
+ * @property {string} text - User-edited JSON or scalar text.
+ */
+
+/**
+ * @typedef {object} ConfigurationEditorState
+ * @property {boolean} loading - Whether a configuration request is in progress.
+ * @property {string} error - The current error message.
+ * @property {string} notice - The current status message.
+ * @property {Record<string, unknown> | null} config - Loaded EOS configuration.
+ * @property {Record<string, unknown> | null} openApi - Loaded EOS API schema.
+ * @property {string} section - The selected configuration section.
+ * @property {ConfigurationEdit | null} editing - The active configuration draft.
+ * @property {boolean} controlBlocked - Whether device control is blocked.
+ */
+/* eslint-enable jsdoc/check-tag-names */
+
 const SECTION_LABELS = new Set(['general', 'cache', 'database', 'ems', 'logging', 'devices', 'thermal',
     'measurement', 'optimization', 'prediction', 'presence', 'elecfee', 'elecprice', 'feedintariff',
     'load', 'pvforecast', 'weather', 'server', 'utils', 'adapter', 'eosdash']);
@@ -20,8 +43,11 @@ function createConfigurationEditor(React, ConfigGeneric, material, I18n) {
     return class ConfigurationEditor extends ConfigGeneric {
         constructor(props) {
             super(props);
-            this.state = {...this.state, loading: false, error: '', notice: '', config: null,
-                openApi: null, section: '', editing: null, controlBlocked: false};
+            // eslint-disable-next-line jsdoc/check-tag-names
+            this.state = /** @type {ConfigurationEditorState} */ ({
+                ...(this.state || {}), loading: false, error: '', notice: '', config: null,
+                openApi: null, section: '', editing: null, controlBlocked: false,
+            });
             this.mounted = false;
         }
 
@@ -249,7 +275,8 @@ function createConfigurationEditor(React, ConfigGeneric, material, I18n) {
             }
             const name = path[path.length - 1];
             const isObject = value && typeof value === 'object' && !Array.isArray(value);
-            const active = this.state.editing?.path.join('/') === path.join('/');
+            const edit = this.state.editing;
+            const active = edit?.path.join('/') === path.join('/');
             if (isObject && !active) {
                 return h('details', {key: path.join('/'), open: path.length === 1,
                     style: {margin: '8px 0', border: '1px solid #8888', borderRadius: 4}},
@@ -262,12 +289,12 @@ function createConfigurationEditor(React, ConfigGeneric, material, I18n) {
             const display = value === null ? I18n.t('Not set') : typeof value === 'string' ? value : JSON.stringify(value);
             return h('div', {key: path.join('/'), style: {padding: 8, borderBottom: '1px solid #8884'}},
                 h('strong', null, name), schema?.description ? h('div', null, schema.description) : null,
-                active ? h('div', null,
+                active && edit ? h('div', null,
                     h(TextField, {
-                        fullWidth: true, multiline: !this.state.editing.secret && schema.type !== 'string',
-                        type: this.state.editing.secret ? 'password' : 'text',
-                        value: this.state.editing.text, disabled: this.state.loading,
-                        onChange: event => this.setState({editing: {...this.state.editing, text: event.target.value},
+                        fullWidth: true, multiline: !edit.secret && schema.type !== 'string',
+                        type: edit.secret ? 'password' : 'text',
+                        value: edit.text, disabled: this.state.loading,
+                        onChange: event => this.setState({editing: {...edit, text: event.target.value},
                             error: '', notice: ''}),
                     }),
                     h(Button, {disabled: this.state.loading || !this.props.alive,

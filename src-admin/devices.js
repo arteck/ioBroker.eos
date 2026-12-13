@@ -3,6 +3,20 @@
 const {validateConfig} = require('../lib/controller');
 const {configuredGroups} = require('../lib/eosDevices');
 
+/* eslint-disable jsdoc/check-tag-names */
+/**
+ * @typedef {object} DeviceEditorState
+ * @property {Array<{key: string, title: string, entries: Array<[string, object]>, thermal?: boolean}>} groups - EOS device groups.
+ * @property {string} selected - The selected device group.
+ * @property {boolean} loading - Whether EOS configuration is loading.
+ * @property {string} error - The current error message.
+ * @property {{index: number, field: string} | null} picker - The active state selector.
+ * @property {Array<Record<string, unknown>> | null} draftMappings - Unsaved device mappings.
+ * @property {boolean} applying - Whether mappings are being applied.
+ * @property {string} loadedUrl - The EOS URL used for the loaded configuration.
+ */
+/* eslint-enable jsdoc/check-tag-names */
+
 /**
  *
  * @param React - React library used to construct the editor.
@@ -18,8 +32,11 @@ function createDeviceEditor(React, ConfigGeneric, material, DialogSelectID, I18n
     return class DeviceEditor extends ConfigGeneric {
         constructor(props) {
             super(props);
-            this.state = {...this.state, groups: [], selected: 'other', loading: false, error: '', picker: null,
-                draftMappings: null, applying: false, loadedUrl: ''};
+            // eslint-disable-next-line jsdoc/check-tag-names
+            this.state = /** @type {DeviceEditorState} */ ({
+                ...(this.state || {}), groups: [], selected: 'other', loading: false, error: '', picker: null,
+                draftMappings: null, applying: false, loadedUrl: '',
+            });
             this.mounted = false;
             this.draftSource = null;
             this.draftMappings = null;
