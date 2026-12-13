@@ -157,14 +157,18 @@ function createDeviceEditor(React, ConfigGeneric, material, DialogSelectID, I18n
                 ['modes', 'Mode values (JSON object)'], ['factorState', 'Factor state ID'],
                 ['thresholdState', 'Threshold state ID (optional)']];
             return h('div', {key: index, style: {padding: 8, border: '1px solid #8884'}},
-                ...fields.map(([field, label]) => h('div', {key: field},
+                ...fields.map(([field, label]) => h('div', {key: field,
+                    style: {display: 'flex', alignItems: 'center', gap: 4, minWidth: 0}},
                     h(TextField, {
                         label: I18n.t(label), value: mapping[field] || '', fullWidth: true,
+                        style: {minWidth: 0},
                         disabled: this.state.applying || (field === 'resourceId' && fixedId),
                         onChange: event => this.update(index, field, event.target.value),
                     }),
                     field.endsWith('State') ? h(Button, {
-                        disabled: this.state.applying, onClick: () => this.setState({picker: {index, field}}),
+                        disabled: this.state.applying, style: {flexShrink: 0},
+                        'aria-label': I18n.t('Select ioBroker state'),
+                        onClick: () => this.setState({picker: {index, field}}),
                     }, '...') : null)),
                 h(Button, {disabled: this.state.applying, onClick: () => this.commit((this.draftMappings || this.props.data.devices || [])
                     .filter((_item, i) => i !== index))}, I18n.t('Remove')));

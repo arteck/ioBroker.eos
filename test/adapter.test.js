@@ -120,6 +120,34 @@ test('device editor state picker accepts ioBroker states only', () => {
     assert.deepEqual(picker.props.types, ['state']);
 });
 
+test('all device state selectors are aligned beside their fields and open the correct picker', () => {
+    class Generic {
+        constructor(props) { this.props = props; this.state = {}; }
+        setState(change) { Object.assign(this.state, change); }
+    }
+    const React = {createElement: (type, props, ...children) => ({type, props, children})};
+    const material = Object.fromEntries(['Button', 'TextField', 'Tabs', 'Tab'].map(key => [key, key]));
+    const Editor = createDeviceEditor(React, Generic, material, 'DialogSelectID', {t: value => value});
+    const editor = new Editor({data: {devices: [{resourceId: 'bat1', modeState: 'hardware.0.mode',
+        modes: '{}', factorState: 'hardware.0.factor', thresholdState: 'hardware.0.threshold'}]},
+    oContext: {adapterName: 'eos', socket: {}}});
+    const flatten = node => [node, ...(node.children || []).flat(Infinity)
+        .flatMap(child => child && typeof child === 'object' ? flatten(child) : [])];
+    const rows = flatten(editor.render()).filter(node => node.type === 'div' &&
+        node.props?.style?.display === 'flex' && node.children[1]?.type === 'Button');
+    assert.equal(rows.length, 3);
+    for (const [index, field] of ['modeState', 'factorState', 'thresholdState'].entries()) {
+        const [input, button] = rows[index].children;
+        assert.equal(input.props.value, editor.props.data.devices[0][field]);
+        assert.equal(button.props.style.flexShrink, 0);
+        assert.equal(button.props['aria-label'], 'Select ioBroker state');
+        button.props.onClick();
+        const dialog = flatten(editor.render()).find(node => node.type === 'DialogSelectID');
+        assert.equal(dialog.props.selected, input.props.value);
+        assert.deepEqual(editor.state.picker, {index: 0, field});
+    }
+});
+
 test('device mapping drafts cannot persist incomplete or conflicting entries', async () => {
     class Generic {
         constructor(props) { this.props = props; this.state = {}; }
