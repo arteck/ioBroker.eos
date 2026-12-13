@@ -9,9 +9,12 @@ declare namespace ioBroker {
         measurements: Array<{stateId: string; key: string; factor: number}>;
         devices: Array<{
             resourceId: string;
+            enabled?: boolean;
             modeState: string;
             modes: string;
             factorState: string;
+            factorScale?: number;
+            factorOffset?: number;
             thresholdState: string;
         }>;
     }

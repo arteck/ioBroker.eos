@@ -5,6 +5,7 @@ const {EosClient} = require('./lib/eosClient');
 const {Controller} = require('./lib/controller');
 const {loadConfiguration, updateConfiguration} = require('./lib/eosSettings');
 const {validateConfigurationChange} = require('./lib/eosValidation');
+const {detectControlCandidates, previewDeviceControl} = require('./lib/controlAssistant');
 
 class Eos extends core.Adapter {
     constructor(options) {
@@ -72,7 +73,8 @@ class Eos extends core.Adapter {
 
     async onMessage(message) {
         if (!message || !['importMeasurementKeys', 'getEosConfiguration', 'updateEosConfiguration',
-            'resumeDeviceControl', 'loadEosConfiguration', 'validateEosConfiguration'].includes(message.command) || !message.callback) {
+            'resumeDeviceControl', 'loadEosConfiguration', 'validateEosConfiguration',
+            'detectControlCandidates', 'previewDeviceControl', 'getControlState', 'getControlModes'].includes(message.command) || !message.callback) {
             return;
         }
         try {
@@ -96,6 +98,35 @@ class Eos extends core.Adapter {
             let result;
             if (message.command === 'importMeasurementKeys') {
                 result = {keys: await this.client.measurementKeys()};
+            } else if (message.command === 'detectControlCandidates') {
+                result = {controls: await detectControlCandidates(this, message.message?.root)};
+            } else if (message.command === 'previewDeviceControl') {
+                result = {...await previewDeviceControl(this, this.client, this.config, message.message?.mapping),
+                    eosUrl: this.client.baseUrl};
+            } else if (message.command === 'getControlModes') {
+                const id = message.message?.resourceId;
+                if (typeof id !== 'string' || !id) {
+                    throw new Error('EOS resource ID is required');
+                }
+                const plan = await this.client.plan();
+                if (!plan || typeof plan !== 'object' || !('instructions' in plan) ||
+                    !Array.isArray(plan.instructions)) {
+                    throw new Error('EOS plan has no instruction list');
+                }
+                result = {modes: [...new Set(plan.instructions.filter(item => item?.resource_id === id &&
+                    typeof item.operation_mode_id === 'string').map(item => item.operation_mode_id))],
+                generatedAt: 'generated_at' in plan ? plan.generated_at : null, eosUrl: this.client.baseUrl};
+            } else if (message.command === 'getControlState') {
+                const id = message.message?.id;
+                if (typeof id !== 'string' || !id) {
+                    throw new Error('Select a state');
+                }
+                const object = await this.getForeignObjectAsync(id);
+                if (!object || object.type !== 'state' || !object.common.write) {
+                    throw new Error(`Target ${id} is not a writable state`);
+                }
+                const {name, type, role, unit, min, max, states} = object.common;
+                result = {common: {name, type, role, unit, min, max, states}};
             } else if (message.command === 'getEosConfiguration') {
                 result = {...await loadConfiguration(this.client), controlBlocked: this.controller?.controlBlocked ?? true};
             } else if (message.command === 'validateEosConfiguration') {

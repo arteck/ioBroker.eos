@@ -33,7 +33,12 @@ tests.integration(path.join(__dirname, '..'), {
                     } else if (url.pathname === '/v1/energy-management/plan') {
                         const now = Date.now();
                         result = {id: 'integration-plan', generated_at: new Date(now - 1000).toISOString(),
-                            valid_until: new Date(now + 600000).toISOString(), instructions: []};
+                            valid_until: new Date(now + 600000).toISOString(), instructions: [{
+                                resource_id: 'bat1', type: 'FRBCInstruction',
+                                execution_time: new Date(now - 1000).toISOString(),
+                                operation_mode_id: 'SELF_CONSUMPTION', operation_mode_factor: 1,
+                                peak_shaving_threshold_w: null,
+                            }]};
                     } else if (url.pathname === '/v1/energy-management/optimization/solution/OHMRAKEL42') {
                         result = {energy_management_plan_id: 'integration-plan', warnings: []};
                     } else if (url.pathname === '/v1/measurement/keys') {
@@ -88,6 +93,37 @@ tests.integration(path.join(__dirname, '..'), {
                 assert.equal((await getState('eos.0.predictions.pvforecast_ac_power.value')).val, 500);
                 assert.equal((await getState('eos.0.plan.valid')).val, true);
                 assert.equal((await getState('eos.0.info.lastError')).val, '');
+            });
+            it('detects control candidates and previews writes without controlling hardware', async function () {
+                this.timeout(15000);
+                await harness.objects.setObject('test.0.device', {
+                    type: 'device', common: {name: 'Test device'}, native: {},
+                });
+                await harness.objects.setObject('test.0.device.mode', {
+                    type: 'state', common: {name: 'Mode', type: 'number', role: 'level.mode',
+                        read: true, write: true, states: {'2': 'Self consumption'}}, native: {},
+                });
+                await harness.objects.setObject('test.0.device.factor', {
+                    type: 'state', common: {name: 'Factor', type: 'number', role: 'level',
+                        read: true, write: true, min: 0, max: 1}, native: {},
+                });
+                /** @typedef {{controls?: unknown[], modes?: string[], writes?: Array<Array<string | number>>}} Response */
+                /** @type {new (executor: (resolve: (value: Response) => void) => void) => Promise<Response>} */
+                const ResponsePromise = Promise;
+                const send = (command, message) => new ResponsePromise(resolve =>
+                    harness.sendTo('eos.0', command, message, resolve));
+                const detected = await send('detectControlCandidates', {root: 'test.0.device'});
+                assert.ok(Array.isArray(detected.controls));
+                const modes = await send('getControlModes', {resourceId: 'bat1'});
+                assert.deepEqual(modes.modes, ['SELF_CONSUMPTION']);
+                const preview = await send('previewDeviceControl', {mapping: {
+                    resourceId: 'bat1', modeState: 'test.0.device.mode',
+                    factorState: 'test.0.device.factor', thresholdState: '',
+                    modes: '{"SELF_CONSUMPTION":2}', enabled: false,
+                }});
+                assert.deepEqual(preview.writes, [['test.0.device.factor', 1], ['test.0.device.mode', 2]]);
+                assert.equal(await harness.states.getState('test.0.device.mode'), null);
+                assert.equal(await harness.states.getState('test.0.device.factor'), null);
             });
         });
     },

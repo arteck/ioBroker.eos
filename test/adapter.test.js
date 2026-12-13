@@ -15,6 +15,7 @@ const {redact, schemaAtPath, configurationHints, loadConfiguration, checkConfigu
     updateConfiguration} = require('../lib/eosSettings');
 const {validateConfigurationChange} = require('../lib/eosValidation');
 const {EosReadings, parseSeries} = require('../lib/eosReadings');
+const {detectControlCandidates, previewDeviceControl} = require('../lib/controlAssistant');
 const adminConfig = require('../admin/jsonConfig.json');
 
 const now = Date.parse('2026-01-01T12:00:00Z');
@@ -53,6 +54,7 @@ const config = () => ({
     measurements: [{stateId: 'sensor.0.soc', key: 'bat1-soc-factor', factor: 0.01}],
     devices: [{
         resourceId: 'bat1',
+        enabled: true,
         modeState: 'hardware.0.mode',
         modes: '{"IDLE":0,"SELF_CONSUMPTION":2}',
         factorState: 'hardware.0.factor',
@@ -134,7 +136,7 @@ test('all device state selectors are aligned beside their fields and open the co
     const flatten = node => [node, ...(node.children || []).flat(Infinity)
         .flatMap(child => child && typeof child === 'object' ? flatten(child) : [])];
     const rows = flatten(editor.render()).filter(node => node.type === 'div' &&
-        node.props?.style?.display === 'flex' && node.children[1]?.type === 'Button');
+        node.props?.style?.display === 'flex' && node.children[1]?.props?.['aria-label'] === 'Select ioBroker state');
     assert.equal(rows.length, 3);
     for (const [index, field] of ['modeState', 'factorState', 'thresholdState'].entries()) {
         const [input, button] = rows[index].children;
@@ -146,6 +148,39 @@ test('all device state selectors are aligned beside their fields and open the co
         assert.equal(dialog.props.selected, input.props.value);
         assert.deepEqual(editor.state.picker, {index: 0, field});
     }
+});
+
+test('device editor requires an unchanged preview to enable control', async () => {
+    class Generic {
+        constructor(props) { this.props = props; this.state = {}; }
+        setState(change) { Object.assign(this.state, change); }
+    }
+    const React = {createElement: (type, props, ...children) => ({type, props, children})};
+    const material = Object.fromEntries(['Button', 'TextField', 'Tabs', 'Tab'].map(key => [key, key]));
+    const Editor = createDeviceEditor(React, Generic, material, 'DialogSelectID', {t: value => value});
+    const settings = {...config(), eosUrl: 'http://127.0.0.1:8503'};
+    settings.devices[0].enabled = false;
+    const editor = new Editor({alive: true, data: settings, oContext: {
+        adapterName: 'eos', instance: 0, socket: {sendTo: async () => ({
+            eosUrl: 'http://127.0.0.1:8503', generatedAt: '2026-01-01T12:00:00Z',
+            instruction: {operation_mode_id: 'SELF_CONSUMPTION'},
+            targets: [{id: 'hardware.0.mode', value: 2, type: 'number'}],
+        })},
+    }});
+    editor.mounted = true;
+    const flatten = node => [node, ...(node.children || []).flat(Infinity)
+        .flatMap(child => child && typeof child === 'object' ? flatten(child) : [])];
+    const checkbox = () => flatten(editor.render()).find(node => node.type === 'input');
+    checkbox().props.onChange({target: {checked: true}});
+    assert.match(editor.state.error, /Preview/);
+    await editor.inspect(0, settings.devices[0]);
+    checkbox().props.onChange({target: {checked: true}});
+    assert.equal(editor.draftMappings[0].enabled, true);
+    editor.update(0, 'factorState', 'hardware.0.other');
+    assert.equal(editor.draftMappings[0].enabled, false);
+    checkbox().props.onChange({target: {checked: true}});
+    assert.equal(editor.draftMappings[0].enabled, false);
+    assert.match(editor.state.error, /Preview/);
 });
 
 test('device mapping drafts cannot persist incomplete or conflicting entries', async () => {
@@ -917,6 +952,89 @@ test('disabled device control still sends measurements but never writes hardware
     assert.equal(h.writes.length, 0);
     assert.deepEqual(h.measurements, [['bat1-soc-factor', 0.5, now]]);
     assert.equal(h.values['plan.valid'], true);
+});
+
+test('legacy and explicitly disabled mappings never write despite global enablement', async () => {
+    for (const enabled of [undefined, false]) {
+        const settings = config();
+        if (enabled === undefined) {
+            Reflect.deleteProperty(settings.devices[0], 'enabled');
+        } else {
+            settings.devices[0].enabled = enabled;
+        }
+        const h = harness({config: settings});
+        await h.controller.createStates();
+        await h.controller.cycle();
+        assert.deepEqual(h.writes, []);
+        assert.equal(h.values['devices.bat1.pending'], false);
+        assert.ok(h.warnings.some(warning => warning.includes('per-device enablement')));
+    }
+});
+
+test('device control preview validates current plan and targets without writing', async () => {
+    const h = harness();
+    const time = Date.now();
+    h.client.plan = async () => ({
+        id: 'preview', generated_at: new Date(time - 1000).toISOString(),
+        valid_until: new Date(time + 60000).toISOString(),
+        instructions: [instruction('bat1', new Date(time - 1000).toISOString())],
+    });
+    const result = await previewDeviceControl(h.adapter, h.client, config(), config().devices[0]);
+    assert.deepEqual(result.writes, [['hardware.0.factor', 0.5], ['hardware.0.mode', 2]]);
+    assert.deepEqual(h.writes, []);
+    h.adapter.getForeignObjectAsync = async () => ({type: 'state', common: {write: false, type: 'number'}});
+    await assert.rejects(previewDeviceControl(h.adapter, h.client, config(), config().devices[0]), /not writable/);
+    assert.deepEqual(h.writes, []);
+});
+
+test('factor conversion is used in preview and control and respects hardware limits', async () => {
+    const settings = config();
+    Object.assign(settings.devices[0], {factorScale: 100, factorOffset: 5});
+    const h = harness({config: settings});
+    const time = Date.now();
+    h.client.plan = async () => ({
+        id: 'preview', generated_at: new Date(time - 1000).toISOString(),
+        valid_until: new Date(time + 60000).toISOString(),
+        instructions: [instruction('bat1', new Date(time - 1000).toISOString())],
+    });
+    const result = await previewDeviceControl(h.adapter, h.client, settings, settings.devices[0]);
+    assert.deepEqual(result.writes[0], ['hardware.0.factor', 55]);
+    const commands = await h.controller.prepareCommands(new Map([['bat1', instruction('bat1', '2026-01-01T11:45:00Z')]]));
+    assert.deepEqual(commands[0].writes[0], ['hardware.0.factor', 55]);
+    const getObject = h.adapter.getForeignObjectAsync;
+    h.adapter.getForeignObjectAsync = async id => id === 'hardware.0.factor' ?
+        {type: 'state', common: {write: true, type: 'number', min: 0, max: 50}} : getObject(id);
+    await assert.rejects(previewDeviceControl(h.adapter, h.client, settings, settings.devices[0]), /outside/);
+    assert.deepEqual(h.writes, []);
+});
+
+test('control rejects a mode not listed in the target state options', async () => {
+    const h = harness();
+    const getObject = h.adapter.getForeignObjectAsync;
+    h.adapter.getForeignObjectAsync = async id => id === 'hardware.0.mode' ?
+        {type: 'state', common: {write: true, type: 'number', states: {'7': 'Other'}}} : getObject(id);
+    await h.controller.cycle();
+    assert.deepEqual(h.writes, []);
+    assert.match(h.values['info.lastError'], /configured options/);
+});
+
+test('type detector suggests writable states only for explicitly selected device', async () => {
+    const objects = {
+        'test.0.device': {_id: 'test.0.device', type: 'device', common: {name: 'Device'}, native: {}},
+        'test.0.device.switch': {_id: 'test.0.device.switch', type: 'state',
+            common: {name: 'Switch', role: 'switch', type: 'boolean', read: true, write: true}, native: {}},
+        'test.0.device.value': {_id: 'test.0.device.value', type: 'state',
+            common: {name: 'Value', role: 'value', type: 'number', read: true, write: false}, native: {}},
+    };
+    const adapter = {
+        getForeignObjectAsync: async id => objects[id],
+        getForeignObjectsAsync: async () => ({...objects}),
+    };
+    const found = await detectControlCandidates(adapter, 'test.0.device');
+    assert.ok(found.flatMap(control => control.states).some(state => state.id === 'test.0.device.switch'));
+    assert.ok(found.flatMap(control => control.states).every(state => state.id !== 'test.0.device.value'));
+    await assert.rejects(detectControlCandidates(adapter, 'test.0.*'), /specific/);
+    await assert.rejects(detectControlCandidates(adapter, 'test.0.device.switch'), /device or channel/);
 });
 
 test('configuration change blocks device control until a different valid plan is reviewed', async () => {
