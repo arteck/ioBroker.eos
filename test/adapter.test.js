@@ -150,6 +150,38 @@ test('all device state selectors are aligned beside their fields and open the co
     }
 });
 
+test('each device has a table mapping EOS control values to its own states and modes', () => {
+    class Generic {
+        constructor(props) { this.props = props; this.state = {}; }
+        setState(change) { Object.assign(this.state, change); }
+    }
+    const React = {createElement: (type, props, ...children) => ({type, props, children})};
+    const material = Object.fromEntries(['Button', 'TextField', 'Tabs', 'Tab'].map(key => [key, key]));
+    const Editor = createDeviceEditor(React, Generic, material, 'DialogSelectID', {t: value => value});
+    const data = config();
+    data.devices.push({...data.devices[0], resourceId: 'bat2', modeState: 'other.0.mode',
+        factorState: 'other.0.factor'});
+    const editor = new Editor({data, oContext: {}});
+    const flatten = node => [node, ...(node.children || []).flat(Infinity)
+        .flatMap(child => child && typeof child === 'object' ? flatten(child) : [])];
+    const cards = flatten(editor.render()).filter(node => node.type === 'div' && node.props?.style?.border);
+    assert.equal(cards.length, 2);
+    for (const [index, card] of cards.entries()) {
+        const nodes = flatten(card);
+        assert.equal(nodes.filter(node => node.type === 'table').length, 2);
+        const inputs = nodes.filter(node => node.type === 'TextField' &&
+            ['Operating mode', 'Operation factor', 'Peak-shaving threshold (optional)'].includes(node.props.label));
+        assert.deepEqual(inputs.map(input => input.props.value),
+            [data.devices[index].modeState, data.devices[index].factorState, '']);
+        assert.ok(nodes.some(node => node.type === 'td' && node.children.includes('SELF_CONSUMPTION')));
+    }
+    const factorInput = flatten(cards[1]).find(node => node.type === 'TextField' && node.props.label === 'Operation factor');
+    factorInput.props.onChange({target: {value: 'bydhvs.0.control.factor'}});
+    assert.equal(editor.draftMappings[1].factorState, 'bydhvs.0.control.factor');
+    assert.equal(editor.draftMappings[1].enabled, false);
+    assert.equal(editor.draftMappings[0].factorState, data.devices[0].factorState);
+});
+
 test('device editor requires an unchanged preview to enable control', async () => {
     class Generic {
         constructor(props) { this.props = props; this.state = {}; }
@@ -226,7 +258,7 @@ test('duplicate existing mappings remain visible for correction', () => {
     const flatten = node => [node, ...(node.children || []).flat(Infinity)
         .flatMap(child => child && typeof child === 'object' ? flatten(child) : [])];
     const fields = flatten(editor.render()).filter(node => node.type === 'TextField' &&
-        node.props.label === 'Mode state ID');
+        node.props.label === 'Operating mode');
     assert.deepEqual(fields.map(field => field.props.value), ['hardware.0.mode', 'hardware.0.duplicate']);
 });
 

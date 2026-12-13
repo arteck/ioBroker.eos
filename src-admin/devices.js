@@ -284,9 +284,11 @@ function createDeviceEditor(React, ConfigGeneric, material, DialogSelectID, I18n
         }
 
         renderMapping(mapping, index, fixedId) {
-            const fields = [['resourceId', 'EOS resource ID'], ['modeState', 'Mode state ID'],
-                ['factorState', 'Factor state ID'],
-                ['thresholdState', 'Threshold state ID (optional)']];
+            const fields = [
+                ['modeState', 'Operating mode', 'Select the writable state that sets the device operating mode.'],
+                ['factorState', 'Operation factor', 'Select the writable state that accepts the converted EOS factor.'],
+                ['thresholdState', 'Peak-shaving threshold (optional)', 'Select a writable state only if the device supports this threshold.'],
+            ];
             let modes = {};
             try {
                 modes = JSON.parse(mapping.modes || '{}');
@@ -309,19 +311,31 @@ function createDeviceEditor(React, ConfigGeneric, material, DialogSelectID, I18n
                     }}), I18n.t('Enable control for this device')),
                 h('p', null, I18n.t('Changing a mapping disables device control until it is previewed and enabled again.')),
                 h('p', null, I18n.t('Device factor = EOS factor × scale + offset. The threshold is sent unchanged. The preview does not write to devices.')),
-                ...fields.map(([field, label]) => h('div', {key: field,
-                    style: {display: 'flex', alignItems: 'center', gap: 4, minWidth: 0}},
-                    h(TextField, {
-                        label: I18n.t(label), value: mapping[field] || '', fullWidth: true,
-                        style: {minWidth: 0},
-                        disabled: this.state.applying || (field === 'resourceId' && fixedId),
-                        onChange: event => this.update(index, field, event.target.value),
-                    }),
-                    field.endsWith('State') ? h(Button, {
-                        disabled: this.state.applying, style: {flexShrink: 0},
-                        'aria-label': I18n.t('Select ioBroker state'),
-                        onClick: () => this.setState({picker: {index, field}}),
-                    }, '...') : null)),
+                h('p', null, I18n.t('Mode and factor states are required for direct control. A configured threshold requires an EOS threshold in the active instruction; no reset value is assumed.')),
+                h(TextField, {
+                    label: I18n.t('EOS resource ID'), value: mapping.resourceId || '', fullWidth: true,
+                    disabled: this.state.applying || fixedId,
+                    onChange: event => this.update(index, 'resourceId', event.target.value),
+                }),
+                h('p', null, I18n.t('Choose writable states from the adapter that controls the device. EOS values are written to these states; measurement states are not control targets.')),
+                h('div', {style: {width: '100%', overflowX: 'auto'}},
+                    h('table', {style: {width: '100%', minWidth: 650, borderCollapse: 'collapse'}},
+                        h('thead', null, h('tr', null,
+                            h('th', {style: {textAlign: 'left'}}, I18n.t('EOS control value')),
+                            h('th', {style: {textAlign: 'left'}}, I18n.t('Writable ioBroker state')))),
+                        h('tbody', null, ...fields.map(([field, label, help]) =>
+                            h('tr', {key: field},
+                                h('td', {style: {verticalAlign: 'middle', paddingRight: 12}},
+                                    h('strong', null, I18n.t(label)), h('div', null, I18n.t(help))),
+                                h('td', null, h('div', {style: {display: 'flex', alignItems: 'center', gap: 4, minWidth: 0}},
+                                    h(TextField, {
+                                        label: I18n.t(label), value: mapping[field] || '', fullWidth: true, size: 'small',
+                                        style: {minWidth: 0}, disabled: this.state.applying,
+                                        onChange: event => this.update(index, field, event.target.value),
+                                    }),
+                                    h(Button, {disabled: this.state.applying, style: {flexShrink: 0},
+                                        'aria-label': I18n.t('Select ioBroker state'),
+                                        onClick: () => this.setState({picker: {index, field}})}, '...')))))))),
                 h('div', {style: {display: 'flex', gap: 4}},
                     h(TextField, {type: 'number', label: I18n.t('Factor scale'),
                         value: mapping.factorScale === undefined ? 1 : mapping.factorScale ?? '',
@@ -341,13 +355,18 @@ function createDeviceEditor(React, ConfigGeneric, material, DialogSelectID, I18n
                     h('p', null, `${I18n.t('Modes seen in this plan (not necessarily all possible modes)')}: ${planModes.generatedAt}`),
                     ...planModes.modes.map(mode => h(Button, {key: mode,
                         onClick: () => this.setState({newModes: {...this.state.newModes, [index]: mode}})}, mode))) : null,
-                ...Object.entries(modes).map(([mode, value]) => h('div', {key: mode},
-                    h('span', null, `${mode} → ${JSON.stringify(value)}`),
-                    h(Button, {disabled: this.state.applying, onClick: () => {
-                        const next = {...modes};
-                        delete next[mode];
-                        this.update(index, 'modes', JSON.stringify(next));
-                    }}, I18n.t('Remove')))),
+                h('div', {style: {width: '100%', overflowX: 'auto'}},
+                    h('table', {style: {width: '100%', minWidth: 400, borderCollapse: 'collapse'}},
+                        h('thead', null, h('tr', null,
+                            ...['EOS mode ID', 'Device value', ''].map(label =>
+                                h('th', {key: label, style: {textAlign: 'left'}}, I18n.t(label))))),
+                        h('tbody', null, ...Object.entries(modes).map(([mode, value]) => h('tr', {key: mode},
+                            h('td', null, mode), h('td', null, JSON.stringify(value)),
+                            h('td', null, h(Button, {disabled: this.state.applying, onClick: () => {
+                                const next = {...modes};
+                                delete next[mode];
+                                this.update(index, 'modes', JSON.stringify(next));
+                            }}, I18n.t('Remove')))))))),
                 h('div', {style: {display: 'flex', gap: 4}},
                     h(TextField, {label: I18n.t('EOS mode ID'), value: this.state.newModes[index] || '',
                         onChange: event => this.setState({newModes: {...this.state.newModes, [index]: event.target.value}})}),
