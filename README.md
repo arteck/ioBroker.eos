@@ -23,7 +23,7 @@ measurements to EOS.
 
 
 ## Changelog
-### **WORK IN PROGRESS**
+### 0.0.1 (2026-12-13)
 * (arteck) first release
 
 ## License

@@ -10,7 +10,9 @@
       "en": "Connect Akkudoktor EOS to ioBroker",
       "de": "Akkudoktor EOS mit ioBroker verbinden"
     },
-    "authors": ["ioBroker.eos contributors"],
+    "authors": [
+      "ioBroker.eos contributors"
+    ],
     "news": {
       "0.0.1": {
         "en": "Initial development version",
