@@ -225,7 +225,10 @@ test('device mapping drafts cannot persist incomplete or conflicting entries', a
     const data = config();
     const editor = new Editor({data});
     editor.mounted = true;
-    editor.addMapping('bat2');
+    editor.commit([...data.devices, {
+        resourceId: 'bat2', enabled: false, modeState: '', modes: '{}',
+        factorState: '', factorScale: 1, factorOffset: 0, thresholdState: '',
+    }]);
     editor.update(1, 'modeState', 'hardware.0.mode2');
     await editor.applyMappings();
     assert.equal(data.devices.length, 1);
@@ -262,7 +265,7 @@ test('duplicate existing mappings remain visible for correction', () => {
     assert.deepEqual(fields.map(field => field.props.value), ['hardware.0.mode', 'hardware.0.duplicate']);
 });
 
-test('new control mappings can only be added from detected non-thermal devices', () => {
+test('the device editor does not offer adding control mappings', () => {
     class Generic {
         constructor(props) { this.props = props; this.state = {}; }
     }
@@ -282,7 +285,7 @@ test('new control mappings can only be added from detected non-thermal devices',
     editor.state.selected = 'heat_pumps';
     assert.equal(addButtons().length, 0);
     editor.state.selected = 'batteries';
-    assert.equal(addButtons().length, 1);
+    assert.equal(addButtons().length, 0);
 });
 
 const configSchema = () => ({

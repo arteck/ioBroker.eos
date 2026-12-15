@@ -446,27 +446,6 @@ function createDeviceEditor(React, ConfigGeneric, material, DialogSelectID, I18n
                 }}, I18n.t('Remove')));
         }
 
-        addMapping(id, device = null, groupKey = '') {
-            const mappings = this.draftMappings || this.props.data.devices || [];
-            let factorScale = 1;
-            let modes = '{}';
-            if (groupKey === 'electric_vehicles') {
-                factorScale = Number(device?.effective_max_ac_charge_power_w ||
-                    device?.effective_nominal_power_w || device?.effective_max_power_w || 1);
-            } else if (groupKey === 'batteries') {
-                factorScale = Number(device?.effective_max_discharge_power_w ||
-                    device?.effective_nominal_power_w || device?.effective_max_power_w || 1);
-            } else if (groupKey === 'home_appliances') {
-                factorScale = Number(device?.consumption_wh || 1);
-                modes = '{"RUN":true,"OFF":false}';
-            } else if (groupKey === 'inverters') {
-                factorScale = Number(device?.effective_nominal_power_w ||
-                    device?.effective_max_ac_charge_power_w || device?.effective_max_power_w || 1);
-            }
-            this.commit([...mappings, {resourceId: id, enabled: false, modeState: '', modes,
-                factorState: '', factorScale, factorOffset: 0, thresholdState: ''}]);
-        }
-
         render() {
             const {groups, selected, loading, picker} = this.state;
             const mappings = this.state.draftMappings || this.props.data.devices || [];
@@ -502,10 +481,7 @@ function createDeviceEditor(React, ConfigGeneric, material, DialogSelectID, I18n
                         group.thermal ? h('p', null, I18n.t('Heat sources are displayed only; this adapter does not implement thermal-plan control.')) : null,
                         h('details', null, h('summary', null, I18n.t('EOS device settings')),
                             h('pre', {style: {whiteSpace: 'pre-wrap'}}, JSON.stringify(device, null, 2))),
-                        matches.length ? matches.map(item => this.renderMapping(item.mapping, item.index, true)) :
-                            !group.thermal ? h(Button, {disabled: this.state.applying,
-                                onClick: () => this.addMapping(id, device, group.key)},
-                                I18n.t('Add device mapping')) : null);
+                        matches.length ? matches.map(item => this.renderMapping(item.mapping, item.index, true)) : null);
                 }) : other.map(item => this.renderMapping(item.mapping, item.index, false)),
                 picker && selectedMapping ? h(DialogSelectID, {
                     imagePrefix: context.imagePrefix === undefined ? '../..' : context.imagePrefix,
