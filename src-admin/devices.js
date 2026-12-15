@@ -167,6 +167,31 @@ function createDeviceEditor(React, ConfigGeneric, material, DialogSelectID, I18n
             return JSON.stringify(rest);
         }
 
+        deviceProfileHint(resourceId) {
+            const group = (this.state.groups || []).find(item =>
+                item.entries.some(([id]) => id === resourceId));
+            const device = group?.entries.find(([id]) => id === resourceId)?.[1];
+            if (!group || !device) {
+                return '';
+            }
+            if (group.key === 'batteries') {
+                return 'Battery: map SELF_CONSUMPTION/FORCED_CHARGE/GRID_SUPPORT_EXPORT and use the discharge or charge power ceiling as factor scale.';
+            }
+            if (group.key === 'electric_vehicles') {
+                return 'Vehicle: map IDLE/GRID_SUPPORT_IMPORT and scale the factor to the wallbox or vehicle maximum charging power.';
+            }
+            if (group.key === 'home_appliances') {
+                return `Appliance: map RUN and OFF. The profile consumes ${device.consumption_wh || '?'} Wh per cycle.`;
+            }
+            if (group.key === 'inverters') {
+                return 'Inverter: map PV/grid/battery modes only when the inverter API exposes stable writeable states.';
+            }
+            if (group.key === 'heat_pumps' || group.thermal) {
+                return 'Heat pump: direct live control is not supported by the generic instruction mapping. EOS thermal targets are exposed as read-only plan data.';
+            }
+            return '';
+        }
+
         async request(command, message) {
             const {adapterName, instance, socket} = this.props.oContext;
             const result = await socket.sendTo(`${adapterName}.${instance}`, command, message);
@@ -284,6 +309,8 @@ function createDeviceEditor(React, ConfigGeneric, material, DialogSelectID, I18n
         }
 
         renderMapping(mapping, index, fixedId) {
+            const profileHint = mapping.resourceId ?
+                this.deviceProfileHint(mapping.resourceId) : '';
             const fields = [
                 ['modeState', 'Operating mode', 'Select the writable state that sets the device operating mode.'],
                 ['factorState', 'Operation factor', 'Select the writable state that accepts the converted EOS factor.'],
@@ -312,6 +339,7 @@ function createDeviceEditor(React, ConfigGeneric, material, DialogSelectID, I18n
                 h('p', null, I18n.t('Changing a mapping disables device control until it is previewed and enabled again.')),
                 h('p', null, I18n.t('Device factor = EOS factor × scale + offset. The threshold is sent unchanged. The preview does not write to devices.')),
                 h('p', null, I18n.t('Mode and factor states are required for direct control. A configured threshold requires an EOS threshold in the active instruction; no reset value is assumed.')),
+                profileHint ? h('p', {role: 'note'}, I18n.t(profileHint)) : null,
                 h(TextField, {
                     label: I18n.t('EOS resource ID'), value: mapping.resourceId || '', fullWidth: true,
                     disabled: this.state.applying || fixedId,
@@ -421,10 +449,25 @@ function createDeviceEditor(React, ConfigGeneric, material, DialogSelectID, I18n
                 }}, I18n.t('Remove')));
         }
 
-        addMapping(id) {
+        addMapping(id, device = null, groupKey = '') {
             const mappings = this.draftMappings || this.props.data.devices || [];
-            this.commit([...mappings, {resourceId: id, enabled: false, modeState: '', modes: '{}',
-                factorState: '', factorScale: 1, factorOffset: 0, thresholdState: ''}]);
+            let factorScale = 1;
+            let modes = '{}';
+            if (groupKey === 'electric_vehicles') {
+                factorScale = Number(device?.effective_max_ac_charge_power_w ||
+                    device?.effective_nominal_power_w || device?.effective_max_power_w || 1);
+            } else if (groupKey === 'batteries') {
+                factorScale = Number(device?.effective_max_discharge_power_w ||
+                    device?.effective_nominal_power_w || device?.effective_max_power_w || 1);
+            } else if (groupKey === 'home_appliances') {
+                factorScale = Number(device?.consumption_wh || 1);
+                modes = '{"RUN":true,"OFF":false}';
+            } else if (groupKey === 'inverters') {
+                factorScale = Number(device?.effective_nominal_power_w ||
+                    device?.effective_max_ac_charge_power_w || device?.effective_max_power_w || 1);
+            }
+            this.commit([...mappings, {resourceId: id, enabled: false, modeState: '', modes,
+                factorState: '', factorScale, factorOffset: 0, thresholdState: ''}]);
         }
 
         render() {
@@ -463,7 +506,8 @@ function createDeviceEditor(React, ConfigGeneric, material, DialogSelectID, I18n
                         h('details', null, h('summary', null, I18n.t('EOS device settings')),
                             h('pre', {style: {whiteSpace: 'pre-wrap'}}, JSON.stringify(device, null, 2))),
                         matches.length ? matches.map(item => this.renderMapping(item.mapping, item.index, true)) :
-                            !group.thermal ? h(Button, {disabled: this.state.applying, onClick: () => this.addMapping(id)},
+                            !group.thermal ? h(Button, {disabled: this.state.applying,
+                                onClick: () => this.addMapping(id, device, group.key)},
                                 I18n.t('Add device mapping')) : null);
                 }) : other.map(item => this.renderMapping(item.mapping, item.index, false)),
                 picker && selectedMapping ? h(DialogSelectID, {
