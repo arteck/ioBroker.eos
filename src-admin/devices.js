@@ -175,19 +175,19 @@ function createDeviceEditor(React, ConfigGeneric, material, DialogSelectID, I18n
                 return '';
             }
             if (group.key === 'batteries') {
-                return 'Battery: map SELF_CONSUMPTION/FORCED_CHARGE/GRID_SUPPORT_EXPORT and use the discharge or charge power ceiling as factor scale.';
+                return 'Battery: assign mode and power states.';
             }
             if (group.key === 'electric_vehicles') {
-                return 'Vehicle: map IDLE/GRID_SUPPORT_IMPORT and scale the factor to the wallbox or vehicle maximum charging power.';
+                return 'Vehicle: assign charge mode and maximum charging power.';
             }
             if (group.key === 'home_appliances') {
-                return `Appliance: map RUN and OFF. The profile consumes ${device.consumption_wh || '?'} Wh per cycle.`;
+                return `Appliance: assign an on/off state. One cycle uses ${device.consumption_wh || '?'} Wh.`;
             }
             if (group.key === 'inverters') {
-                return 'Inverter: map PV/grid/battery modes only when the inverter API exposes stable writeable states.';
+                return 'Inverter: assign only verified writable states.';
             }
             if (group.key === 'heat_pumps' || group.thermal) {
-                return 'Heat pump: direct live control is not supported by the generic instruction mapping. EOS thermal targets are exposed as read-only plan data.';
+                return 'Heat pump: thermal plan is available as read-only data.';
             }
             return '';
         }
@@ -336,9 +336,6 @@ function createDeviceEditor(React, ConfigGeneric, material, DialogSelectID, I18n
                         }
                         this.update(index, 'enabled', event.target.checked);
                     }}), I18n.t('Enable control for this device')),
-                h('p', null, I18n.t('Changing a mapping disables device control until it is previewed and enabled again.')),
-                h('p', null, I18n.t('Device factor = EOS factor × scale + offset. The threshold is sent unchanged. The preview does not write to devices.')),
-                h('p', null, I18n.t('Mode and factor states are required for direct control. A configured threshold requires an EOS threshold in the active instruction; no reset value is assumed.')),
                 profileHint ? h('p', {role: 'note'}, I18n.t(profileHint)) : null,
                 h(TextField, {
                     label: I18n.t('EOS resource ID'), value: mapping.resourceId || '', fullWidth: true,
@@ -413,16 +410,16 @@ function createDeviceEditor(React, ConfigGeneric, material, DialogSelectID, I18n
                         h(Button, {key: value, onClick: () => this.setState({
                             newValues: {...this.state.newValues, [index]: value},
                         })}, `${value}: ${typeof name === 'string' ? name : JSON.stringify(name)}`))) : null,
-                h('h5', null, I18n.t('Find ioBroker candidates')),
-                h('p', null, I18n.t('Enter a device or channel ID. Detection suggests candidates only; verify their meaning before assigning.')),
-                h('div', {style: {display: 'flex', gap: 4}},
+                h('details', null,
+                    h('summary', null, I18n.t('Advanced: find ioBroker states')),
+                    h('div', {style: {display: 'flex', gap: 4}},
                     h(TextField, {label: I18n.t('ioBroker device or channel ID'), value: root, fullWidth: true,
                         onChange: event => this.setState({roots: {...this.state.roots, [index]: event.target.value},
                             candidates: {...this.state.candidates, [index]: []}})}),
                     h(Button, {style: {flexShrink: 0}, 'aria-label': I18n.t('Select ioBroker device or channel'),
                         onClick: () => this.setState({picker: {index, field: 'root'}})}, '...'),
                     h(Button, {disabled: !root || !this.props.alive, onClick: () => void this.detect(index)}, I18n.t('Detect'))),
-                ...(this.state.candidates[index] || []).flatMap(control => control.states.map(state =>
+                    ...(this.state.candidates[index] || []).flatMap(control => control.states.map(state =>
                     h('div', {key: `${control.type}:${state.id}`},
                         h('span', null, `${control.type} / ${state.name}: ${state.id} ` +
                             `(${state.common.type || '?'}${state.common.role ? `, ${state.common.role}` : ''}` +
@@ -432,7 +429,7 @@ function createDeviceEditor(React, ConfigGeneric, material, DialogSelectID, I18n
                             h(Button, {key: field, disabled: this.state.applying ||
                                 (field !== 'modeState' && state.common.type !== 'number'),
                             onClick: () => this.update(index, field, state.id)}, I18n.t(label)))))),
-                this.state.candidates[index]?.length === 0 ? h('p', null, I18n.t('No writable candidates found. Manual selection is still available.')) : null,
+                    this.state.candidates[index]?.length === 0 ? h('p', null, I18n.t('No writable candidates found.')) : null),
                 h(Button, {disabled: this.state.applying || !this.props.alive,
                     onClick: () => void this.inspect(index, mapping)}, I18n.t('Preview current instruction')),
                 preview && preview.signature === this.signature(mapping) ?
